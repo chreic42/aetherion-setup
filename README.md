@@ -12,12 +12,19 @@ release notes, and enter the shared playtest key. No administrator access,
 GitHub account, or separate .NET runtime is required. The setup downloads and
 verifies the encrypted package before installing it.
 
-The key is protected with Windows DPAPI for the current Windows user after a
-successful installation. Setup offers the saved key or a replacement on later
-runs. Installation files are tracked separately from user files, which are
-preserved during updates; files under Godot's user data directory are not
-modified. Setup will refuse a nonempty directory that it does not manage or an
-update that would overwrite an untracked file.
+The key is visible while you type it. After a successful installation, it is
+protected with Windows DPAPI for the current Windows user. Setup offers the
+saved key or a replacement on later runs. Installation files are tracked
+separately from user files, which are preserved during updates; files under
+Godot's user data directory are not modified. Setup will refuse a nonempty
+directory that it does not manage or an update that would overwrite an
+untracked file.
+
+On a new installation, setup offers a Start menu shortcut (enabled by default)
+and a desktop shortcut (disabled by default). Updates keep the selected
+shortcuts. Aetherion can be removed from Windows Installed Apps; uninstall
+removes only installer-managed files and shortcuts, preserving user files and
+Godot user data.
 
 To start an update from the game, launch the installed setup with:
 
@@ -36,15 +43,16 @@ stops for manual recovery instead of deleting either.
 
 Use the .NET 8 SDK and 7-Zip (on Windows, installed at
 `%ProgramFiles%\7-Zip\7z.exe`). `global.json` selects the latest installed
-.NET 8 SDK even when newer SDKs are available:
+.NET 8 SDK even when newer SDKs are available. The Windows executable embeds
+the multi-size [setup icon](assets/aetherion-setup.ico):
 
 ```powershell
 dotnet test .\tests\Aetherion.Setup.Tests\Aetherion.Setup.Tests.csproj --configuration Release
 dotnet publish .\src\Aetherion.Setup\Aetherion.Setup.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-The tests also exercise a WinZip AES-256 package produced by 7-Zip. On Linux
-they require `7z` and `pwsh` on `PATH`.
+The tests run on Windows, including shortcut and uninstall registration checks,
+and also exercise a WinZip AES-256 package produced by 7-Zip.
 
 ## Publishing a playtest
 
@@ -53,7 +61,8 @@ they require `7z` and `pwsh` on `PATH`.
    and verifies the Windows build before creating its private release.
 2. In this repository, run **Actions → Publish playtest release → Run workflow**
    and enter the same version tag (for example, `v0.1.1`).
-3. The workflow tests and builds the self-contained setup app, downloads the verified
+3. The workflow tests the setup on Windows, then builds the self-contained setup
+   app on Linux, downloads the verified
    private game release, packages both files, and encrypts the ZIP with WinZip
    AES-256. It publishes only after validating the exact two release assets.
    Failed runs can be retried: an existing unpublished draft is refreshed and

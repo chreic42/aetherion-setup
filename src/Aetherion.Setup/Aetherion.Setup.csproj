@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Aetherion.Setup</AssemblyName>
+    <ApplicationIcon>..\..\assets\aetherion-setup.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

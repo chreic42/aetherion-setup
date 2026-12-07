@@ -154,6 +154,55 @@ internal static class Installation
         }
     }
 
+    internal static async Task UninstallAsync(string directory)
+    {
+        directory = ValidateDirectory(directory);
+        RecoverInterruptedUpdate(directory);
+        if (!IsInstalled(directory))
+            throw new InvalidOperationException($"Aetherion is not installed in {directory}.");
+
+        var files = ReadManifest(directory);
+        foreach (var relative in files)
+        {
+            var path = Path.Combine(directory, relative);
+            EnsureNoReparsePoints(directory, path);
+        }
+
+        await WaitForGameAsync(directory, null);
+        foreach (var relative in files)
+        {
+            var path = Path.Combine(directory, relative);
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        File.Delete(Path.Combine(directory, ManifestName));
+
+        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { directory };
+        foreach (var relative in files)
+        {
+            for (var current = Path.GetDirectoryName(Path.Combine(directory, relative));
+                 current is not null && current.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+                 current = Path.GetDirectoryName(current))
+                directories.Add(current);
+        }
+        foreach (var path in directories.OrderByDescending(path => path.Length))
+        {
+            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+                Directory.Delete(path);
+        }
+    }
+
+    private static void EnsureNoReparsePoints(string root, string path)
+    {
+        for (var current = path; current is not null && current.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+             current = Path.GetDirectoryName(current))
+        {
+            if ((File.Exists(current) || Directory.Exists(current)) &&
+                (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException($"The installation contains a link: {current}");
+        }
+    }
+
     private static Dictionary<string, ZipEntry> GetPackageEntries(ZipFile zip)
     {
         var entries = new Dictionary<string, ZipEntry>(StringComparer.OrdinalIgnoreCase);

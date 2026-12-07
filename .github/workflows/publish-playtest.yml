@@ -16,8 +16,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Test Windows setup
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Check out setup
+        uses: actions/checkout@v4
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test setup
+        run: dotnet test tests/Aetherion.Setup.Tests/Aetherion.Setup.Tests.csproj --configuration Release
+
   publish:
     name: Package and publish Windows x64 playtest
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -47,9 +64,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes 7zip
-
-      - name: Test setup
-        run: dotnet test tests/Aetherion.Setup.Tests/Aetherion.Setup.Tests.csproj --configuration Release
 
       - name: Build self-contained setup
         shell: bash

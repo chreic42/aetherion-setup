@@ -149,6 +149,37 @@ public sealed class InstallationTests : IDisposable
         Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(target, "important.txt")));
     }
 
+    [Fact]
+    public async Task UninstallRemovesManagedFilesAndPreservesUserFiles()
+    {
+        var target = Path.Combine(root, "install");
+        await Installation.InstallAsync(target, Package("game.zip", ("Aetherion/Aetherion.exe", "game")), Password, null);
+        var save = Path.Combine(target, "saves", "slot1");
+        Directory.CreateDirectory(Path.GetDirectoryName(save)!);
+        await File.WriteAllTextAsync(save, "save data");
+        await File.WriteAllTextAsync(Path.Combine(target, "custom.cfg"), "user settings");
+
+        await Installation.UninstallAsync(target);
+
+        Assert.False(File.Exists(Path.Combine(target, "Aetherion.exe")));
+        Assert.False(File.Exists(Path.Combine(target, "Aetherion.Setup.exe")));
+        Assert.False(File.Exists(Path.Combine(target, ".aetherion-install.json")));
+        Assert.Equal("save data", await File.ReadAllTextAsync(save));
+        Assert.Equal("user settings", await File.ReadAllTextAsync(Path.Combine(target, "custom.cfg")));
+    }
+
+    [Fact]
+    public async Task UninstallRejectsAnUnmanagedDirectory()
+    {
+        var target = Path.Combine(root, "install");
+        Directory.CreateDirectory(target);
+        await File.WriteAllTextAsync(Path.Combine(target, "important.txt"), "keep");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Installation.UninstallAsync(target));
+
+        Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(target, "important.txt")));
+    }
+
     [Theory]
     [InlineData(" abcd - efgh - jkmn ", "ABCDEFGHJKMN")]
     [InlineData("ABCD-EFGH-JKMN", "ABCDEFGHJKMN")]

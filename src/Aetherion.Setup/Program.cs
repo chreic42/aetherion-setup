@@ -53,6 +53,12 @@ internal static class Program
     {
         AnsiConsole.Write(new Rule("[teal]Aetherion Setup[/]").RuleStyle("teal"));
         var settings = SetupSettings.Load();
+        if (options.Uninstall)
+        {
+            await UninstallAsync(options, settings);
+            return;
+        }
+
         var suggested = options.InstallDirectory ?? settings.InstallDirectory
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aetherion");
         var directory = options.InstallDirectory is not null
@@ -64,6 +70,11 @@ internal static class Program
 
         var installed = Installation.IsInstalled(directory);
         AnsiConsole.MarkupLine(installed ? "[teal]Existing installation detected.[/]" : "[teal]New installation.[/]");
+        var settingsMatch = string.Equals(settings.InstallDirectory, directory, StringComparison.OrdinalIgnoreCase);
+        var startMenuShortcut = settingsMatch ? settings.StartMenuShortcut : null;
+        var desktopShortcut = settingsMatch ? settings.DesktopShortcut : null;
+        var startMenuShortcutOwned = settingsMatch && settings.StartMenuShortcutOwned;
+        var desktopShortcutOwned = settingsMatch && settings.DesktopShortcutOwned;
 
         using var client = ReleaseClient.Create();
         var release = await AnsiConsole.Status().Spinner(Spinner.Known.Dots)
@@ -73,6 +84,9 @@ internal static class Program
             AnsiConsole.WriteLine(release.Notes);
         if (!AnsiConsole.Confirm(installed ? "Install this update?" : "Install this version?", false))
             return;
+
+        startMenuShortcut ??= AnsiConsole.Confirm("Create a Start menu shortcut?", true);
+        desktopShortcut ??= AnsiConsole.Confirm("Create a desktop shortcut?", false);
 
         string? savedKey = null;
         if (File.Exists(SetupSettings.KeyPath))
@@ -90,7 +104,7 @@ internal static class Program
         var key = useSavedKey
             ? savedKey!
             : Installation.NormalizeKey(AnsiConsole.Prompt(
-                new TextPrompt<string>("Playtest access key (XXXX-XXXX-XXXX):").Secret()));
+                new TextPrompt<string>("Playtest access key (XXXX-XXXX-XXXX):")));
 
         var archive = Path.Combine(Path.GetTempPath(), $"aetherion-{Guid.NewGuid():N}.zip");
         try
@@ -108,11 +122,21 @@ internal static class Program
             });
             try
             {
-                SetupSettings.Save(directory, key);
+                var game = Path.Combine(directory, "Aetherion.exe");
+                if (startMenuShortcut.Value)
+                    startMenuShortcutOwned |= ApplicationShortcuts.Create(game, ApplicationShortcuts.StartMenuPath);
+                if (desktopShortcut.Value)
+                    desktopShortcutOwned |= ApplicationShortcuts.Create(game, ApplicationShortcuts.DesktopPath);
+                SetupSettings.Save(directory, key, startMenuShortcut.Value, desktopShortcut.Value,
+                    startMenuShortcutOwned, desktopShortcutOwned);
+                UninstallRegistration.Register(directory);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException
+                or System.Security.SecurityException or System.Runtime.InteropServices.COMException
+                or InvalidOperationException)
             {
-                throw new InvalidOperationException($"The game was installed, but setup could not save the installation path or playtest key: {ex.Message}", ex);
+                throw new InvalidOperationException(
+                    $"The game was installed, but setup could not register shortcuts or uninstall information: {ex.Message}", ex);
             }
         }
         finally
@@ -129,13 +153,40 @@ internal static class Program
                 ?? throw new InvalidOperationException("Could not start Aetherion.");
         }
     }
+
+    private static async Task UninstallAsync(SetupOptions options, SetupSettings settings)
+    {
+        var directory = options.InstallDirectory ?? settings.InstallDirectory
+            ?? throw new InvalidOperationException("The Aetherion installation directory is not available.");
+        directory = Installation.ValidateDirectory(directory);
+        if (!string.Equals(settings.InstallDirectory, directory, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The saved setup settings do not match this Aetherion installation.");
+
+        using var installationLock = Installation.Lock(directory);
+        Installation.RecoverInterruptedUpdate(directory);
+        if (!Installation.IsInstalled(directory))
+            throw new InvalidOperationException($"Aetherion is not installed in {directory}.");
+        if (!AnsiConsole.Confirm($"Uninstall Aetherion from {directory}?", false))
+            return;
+
+        await AnsiConsole.Status().Spinner(Spinner.Known.Dots)
+            .StartAsync("Removing Aetherion...", _ => Installation.UninstallAsync(directory));
+        if (settings.StartMenuShortcutOwned)
+            ApplicationShortcuts.RemoveIfTarget(ApplicationShortcuts.StartMenuPath, Path.Combine(directory, "Aetherion.exe"));
+        if (settings.DesktopShortcutOwned)
+            ApplicationShortcuts.RemoveIfTarget(ApplicationShortcuts.DesktopPath, Path.Combine(directory, "Aetherion.exe"));
+        UninstallRegistration.Remove(directory);
+        SetupSettings.Remove(directory);
+        AnsiConsole.MarkupLine("[green]Aetherion was uninstalled. User files and Godot data were preserved.[/]");
+    }
 }
 
-internal sealed record SetupOptions(bool Worker, string? InstallDirectory, int? WaitProcessId)
+internal sealed record SetupOptions(bool Worker, string? InstallDirectory, int? WaitProcessId, bool Uninstall)
 {
     internal static SetupOptions Parse(string[] args)
     {
         bool worker = false;
+        bool uninstall = false;
         string? directory = null;
         int? processId = null;
         for (var i = 0; i < args.Length; i++)
@@ -144,6 +195,9 @@ internal sealed record SetupOptions(bool Worker, string? InstallDirectory, int? 
             {
                 case "--worker" when !worker:
                     worker = true;
+                    break;
+                case "--uninstall" when !uninstall:
+                    uninstall = true;
                     break;
                 case "--install-dir" when directory is null && i + 1 < args.Length:
                     directory = args[++i];
@@ -157,7 +211,9 @@ internal sealed record SetupOptions(bool Worker, string? InstallDirectory, int? 
             }
         }
         if (processId is not null && directory is null)
-            throw new ArgumentException("--wait-pid requires --install-dir.");
-        return new SetupOptions(worker, directory, processId);
+            throw new ArgumentException("--wait-pid requires --install-dir. Usage: Aetherion.Setup.exe [--uninstall [--install-dir <directory>]] [--install-dir <directory>] [--wait-pid <game-pid>]");
+        if (uninstall && processId is not null)
+            throw new ArgumentException("--uninstall cannot be combined with --wait-pid.");
+        return new SetupOptions(worker, directory, processId, uninstall);
     }
 }
