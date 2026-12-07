@@ -35,7 +35,8 @@ stops for manual recovery instead of deleting either.
 ## Building and testing
 
 Use the .NET 8 SDK and 7-Zip (on Windows, installed at
-`%ProgramFiles%\7-Zip\7z.exe`):
+`%ProgramFiles%\7-Zip\7z.exe`). `global.json` selects the latest installed
+.NET 8 SDK even when newer SDKs are available:
 
 ```powershell
 dotnet test .\tests\Aetherion.Setup.Tests\Aetherion.Setup.Tests.csproj --configuration Release
