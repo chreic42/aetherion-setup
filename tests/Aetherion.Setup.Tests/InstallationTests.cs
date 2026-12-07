@@ -175,7 +175,7 @@ public sealed class InstallationTests : IDisposable
         var archive = Path.Combine(root, "seven.zip");
         var executable = OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "7-Zip", "7z.exe")
-            : "7zz";
+            : "7z";
         var start = new ProcessStartInfo(executable)
         {
             WorkingDirectory = source,

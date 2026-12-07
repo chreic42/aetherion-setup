@@ -109,9 +109,9 @@ jobs:
           archive="$RUNNER_TEMP/Aetherion-win-x64.zip"
           (
             cd "$RUNNER_TEMP/package"
-            7zz a -tzip -mem=AES256 -mx=9 "-p$normalized_key" "$archive" Aetherion Aetherion.Setup.exe
+            7z a -tzip -mem=AES256 -mx=9 "-p$normalized_key" "$archive" Aetherion Aetherion.Setup.exe
           )
-          7zz t "-p$normalized_key" "$archive"
+          7z t "-p$normalized_key" "$archive"
           mkdir -p "$RUNNER_TEMP/release-assets"
           cp "$RUNNER_TEMP/Aetherion.Setup.exe" "$RUNNER_TEMP/release-assets/"
           cp "$archive" "$RUNNER_TEMP/release-assets/"

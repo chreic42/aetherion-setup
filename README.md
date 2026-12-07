@@ -44,7 +44,7 @@ dotnet publish .\src\Aetherion.Setup\Aetherion.Setup.csproj --configuration Rele
 ```
 
 The tests also exercise a WinZip AES-256 package produced by 7-Zip. On Linux
-they require `7zz` and `pwsh` on `PATH`.
+they require `7z` and `pwsh` on `PATH`.
 
 ## Publishing a playtest
 
