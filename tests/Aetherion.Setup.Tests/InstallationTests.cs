@@ -8,7 +8,7 @@ namespace Aetherion.Setup.Tests;
 
 public sealed class InstallationTests : IDisposable
 {
-    private const string Password = "test-password";
+    private const string Password = "ABCD-EFGH-JKMN";
     private readonly string root = Path.Combine(Path.GetTempPath(), $"aetherion-setup-test-{Guid.NewGuid():N}");
 
     public InstallationTests() => Directory.CreateDirectory(root);
@@ -38,7 +38,7 @@ public sealed class InstallationTests : IDisposable
         var package = Package("game.zip", ("Aetherion/Aetherion.exe", "original"));
         await Installation.InstallAsync(target, package, Password, null);
 
-        await Assert.ThrowsAsync<ZipException>(() => Installation.InstallAsync(target, package, "wrong", null));
+        await Assert.ThrowsAsync<ZipException>(() => Installation.InstallAsync(target, package, "ZZZZ-ZZZZ-ZZZZ", null));
 
         Assert.Equal("original", await File.ReadAllTextAsync(Path.Combine(target, "Aetherion.exe")));
         Assert.True(Installation.IsInstalled(target));
@@ -149,6 +149,20 @@ public sealed class InstallationTests : IDisposable
         Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(target, "important.txt")));
     }
 
+    [Theory]
+    [InlineData(" abcd - efgh - jkmn ", "ABCDEFGHJKMN")]
+    [InlineData("ABCD-EFGH-JKMN", "ABCDEFGHJKMN")]
+    public void NormalizesFormattedPlaytestKeys(string input, string expected) =>
+        Assert.Equal(expected, Installation.NormalizeKey(input));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ABCD-EFGH-JKM")]
+    [InlineData("ABCD-EFGH-JKLM")]
+    [InlineData("ABCD-EFGH-JKM0")]
+    public void RejectsKeysOutsideTheSupportedAlphabet(string input) =>
+        Assert.Throws<FormatException>(() => Installation.NormalizeKey(input));
+
     [Fact]
     public async Task InstallsAesPackageCreatedBySevenZip()
     {
@@ -169,7 +183,11 @@ public sealed class InstallationTests : IDisposable
             RedirectStandardError = true,
             UseShellExecute = false
         };
-        foreach (var argument in new[] { "a", "-tzip", "-mem=AES256", $"-p{Password}", archive, "Aetherion", "Aetherion.Setup.exe" })
+        foreach (var argument in new[]
+        {
+            "a", "-tzip", "-mem=AES256", $"-p{Installation.NormalizeKey(Password)}",
+            archive, "Aetherion", "Aetherion.Setup.exe"
+        })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start 7-Zip.");
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -188,7 +206,7 @@ public sealed class InstallationTests : IDisposable
     {
         var path = Path.Combine(root, name);
         using var output = File.Create(path);
-        using var zip = new ZipOutputStream(output) { Password = Password };
+        using var zip = new ZipOutputStream(output) { Password = Installation.NormalizeKey(Password) };
         var required = new[]
         {
             ("Aetherion/data_Aetherion_windows_x86_64/Aetherion.dll", "library"),

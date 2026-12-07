@@ -34,7 +34,7 @@ public sealed class PlaytestKeyGeneratorTests
             await process.WaitForExitAsync();
             Assert.True(process.ExitCode == 0, $"Key generator failed: {await error}");
             var key = (await output).TrimEnd('\r', '\n');
-            Assert.True(Regex.IsMatch(key, @"\A[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){2}\z"),
+            Assert.True(Regex.IsMatch(key, @"\A[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){2}\z"),
                 "The generated key does not have the required format.");
             keys.Add(key);
         }

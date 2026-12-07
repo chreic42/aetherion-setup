@@ -1,13 +1,19 @@
-$alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-$bytes = New-Object byte[] 12
+$alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+$bytes = New-Object byte[] 1
 $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$characters = New-Object System.Text.StringBuilder
 try {
-    $random.GetBytes($bytes)
+    while ($characters.Length -lt 12) {
+        $random.GetBytes($bytes)
+        if ($bytes[0] -ge 248) {
+            continue
+        }
+        [void]$characters.Append($alphabet[[int]$bytes[0] % $alphabet.Length])
+    }
 }
 finally {
     $random.Dispose()
 }
 
-# The 32-character alphabet divides 256, so this mapping is unbiased.
-$characters = -join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
-'{0}-{1}-{2}' -f $characters.Substring(0, 4), $characters.Substring(4, 4), $characters.Substring(8, 4)
+$value = $characters.ToString()
+'{0}-{1}-{2}' -f $value.Substring(0, 4), $value.Substring(4, 4), $value.Substring(8, 4)

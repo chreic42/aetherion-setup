@@ -8,6 +8,18 @@ internal static class Installation
 {
     private const string ManifestName = ".aetherion-install.json";
     private const string BackupSuffix = ".aetherion-backup";
+    private const string PlaytestKeyAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+    internal static string NormalizeKey(string key)
+    {
+        var normalized = new string(key
+            .Where(character => character != '-' && !char.IsWhiteSpace(character))
+            .Select(char.ToUpperInvariant)
+            .ToArray());
+        if (normalized.Length != 12 || normalized.Any(character => !PlaytestKeyAlphabet.Contains(character)))
+            throw new FormatException("The playtest key must contain 12 characters from the supported alphabet.");
+        return normalized;
+    }
 
     internal static string ValidateDirectory(string directory)
     {
@@ -63,6 +75,7 @@ internal static class Installation
 
     internal static async Task InstallAsync(string directory, string archive, string key, int? waitProcessId)
     {
+        key = NormalizeKey(key);
         directory = ValidateDirectory(directory);
         RecoverInterruptedUpdate(directory);
         var parent = Path.GetDirectoryName(directory)

@@ -55,6 +55,8 @@ they require `7zz` and `pwsh` on `PATH`.
 3. The workflow tests and builds the self-contained setup app, downloads the verified
    private game release, packages both files, and encrypts the ZIP with WinZip
    AES-256. It publishes only after validating the exact two release assets.
+   Failed runs can be retried: an existing unpublished draft is refreshed and
+   its package assets are replaced; published releases are never overwritten.
 
 The public release contains `Aetherion.Setup.exe` and
 `Aetherion-win-x64.zip`. Release notes include SHA-256 hashes for both assets.
@@ -69,9 +71,9 @@ Add these Actions secrets under **Settings → Secrets and variables → Actions
   private `chreic42/aetherion` repository, used only to download its verified
   release and notes.
 - `PLAYTEST_KEY`: a cryptographically random key in the exact format
-  `XXXX-XXXX-XXXX`, using uppercase letters except `I` and `O`, and digits
-  `2`-`9`. The workflow masks and validates the key without printing or
-  publishing it.
+  `XXXX-XXXX-XXXX`, using `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Setup ignores
+  hyphens, whitespace and case. The workflow masks and validates the key
+  without printing or publishing it.
 
 Generate a key locally with Windows PowerShell 5.1 or PowerShell 7:
 
@@ -81,8 +83,8 @@ Generate a key locally with Windows PowerShell 5.1 or PowerShell 7:
 
 Copy the result into the `PLAYTEST_KEY` secret and share it with playtesters
 securely. Do not commit the key or include it in CI logs. This format provides
-60 bits of key entropy; AES-256 encryption does not increase the strength of
-the chosen key.
+about 59.5 bits of key entropy; AES-256 encryption does not increase the
+strength of the chosen key.
 
 The workflow publishes a stable public release even though the game build is a
 playtest build with developer tools enabled. Players download from public

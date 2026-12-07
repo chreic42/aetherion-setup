@@ -74,6 +74,24 @@ internal static class Program
         if (!AnsiConsole.Confirm(installed ? "Install this update?" : "Install this version?", false))
             return;
 
+        string? savedKey = null;
+        if (File.Exists(SetupSettings.KeyPath))
+        {
+            try
+            {
+                savedKey = Installation.NormalizeKey(SetupSettings.LoadKey());
+            }
+            catch (Exception ex) when (ex is CryptographicException or FormatException)
+            {
+                AnsiConsole.MarkupLine($"[yellow]Saved key is unavailable or invalid: {Markup.Escape(ex.Message)}[/]");
+            }
+        }
+        var useSavedKey = savedKey is not null && AnsiConsole.Confirm("Use the saved playtest key?", true);
+        var key = useSavedKey
+            ? savedKey!
+            : Installation.NormalizeKey(AnsiConsole.Prompt(
+                new TextPrompt<string>("Playtest access key (XXXX-XXXX-XXXX):").Secret()));
+
         var archive = Path.Combine(Path.GetTempPath(), $"aetherion-{Guid.NewGuid():N}.zip");
         try
         {
@@ -83,23 +101,6 @@ internal static class Program
                 await client.DownloadAsync(release, archive, bytes => task.Value = bytes);
                 task.Value = release.Size;
             });
-
-            string? savedKey = null;
-            if (File.Exists(SetupSettings.KeyPath))
-            {
-                try
-                {
-                    savedKey = SetupSettings.LoadKey();
-                }
-                catch (CryptographicException ex)
-                {
-                    AnsiConsole.MarkupLine($"[yellow]Saved key cannot be decrypted: {Markup.Escape(ex.Message)}[/]");
-                }
-            }
-            var useSavedKey = savedKey is not null && AnsiConsole.Confirm("Use the saved playtest key?", true);
-            var key = useSavedKey
-                ? savedKey!
-                : AnsiConsole.Prompt(new TextPrompt<string>("Playtest access key:").Secret());
 
             await AnsiConsole.Status().Spinner(Spinner.Known.Dots).StartAsync("Preparing installation...", async _ =>
             {
