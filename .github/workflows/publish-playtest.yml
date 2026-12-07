@@ -97,11 +97,11 @@ jobs:
         env:
           PLAYTEST_KEY: ${{ secrets.PLAYTEST_KEY }}
         run: |
-          if [[ -z "$PLAYTEST_KEY" || ${#PLAYTEST_KEY} -lt 32 ]]; then
-            echo "Repository secret PLAYTEST_KEY must contain at least 32 characters." >&2
+          echo "::add-mask::$PLAYTEST_KEY"
+          if [[ ! "$PLAYTEST_KEY" =~ ^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){2}$ ]]; then
+            echo "Repository secret PLAYTEST_KEY must match XXXX-XXXX-XXXX using A-H, J-N, P-Z and 2-9." >&2
             exit 1
           fi
-          echo "::add-mask::$PLAYTEST_KEY"
 
           cp "$RUNNER_TEMP/Aetherion.Setup.exe" "$RUNNER_TEMP/package/Aetherion.Setup.exe"
           archive="$RUNNER_TEMP/Aetherion-win-x64.zip"

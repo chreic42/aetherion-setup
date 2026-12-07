@@ -43,7 +43,7 @@ dotnet publish .\src\Aetherion.Setup\Aetherion.Setup.csproj --configuration Rele
 ```
 
 The tests also exercise a WinZip AES-256 package produced by 7-Zip. On Linux
-they require `7zz` on `PATH`.
+they require `7zz` and `pwsh` on `PATH`.
 
 ## Publishing a playtest
 
@@ -68,8 +68,21 @@ Add these Actions secrets under **Settings → Secrets and variables → Actions
 - `AETHERION_REPO_TOKEN`: a fine-grained token with read-only access to the
   private `chreic42/aetherion` repository, used only to download its verified
   release and notes.
-- `PLAYTEST_KEY`: a randomly generated shared key of at least 32 characters.
-  The workflow does not print or publish the key.
+- `PLAYTEST_KEY`: a cryptographically random key in the exact format
+  `XXXX-XXXX-XXXX`, using uppercase letters except `I` and `O`, and digits
+  `2`-`9`. The workflow masks and validates the key without printing or
+  publishing it.
+
+Generate a key locally with Windows PowerShell 5.1 or PowerShell 7:
+
+```powershell
+.\tools\New-PlaytestKey.ps1
+```
+
+Copy the result into the `PLAYTEST_KEY` secret and share it with playtesters
+securely. Do not commit the key or include it in CI logs. This format provides
+60 bits of key entropy; AES-256 encryption does not increase the strength of
+the chosen key.
 
 The workflow publishes a stable public release even though the game build is a
 playtest build with developer tools enabled. Players download from public
