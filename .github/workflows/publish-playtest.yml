@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      VERSION: ${{ inputs.version }}
+      RELEASE_TAG: ${{ inputs.version }}
       SOURCE_REPOSITORY: chreic42/aetherion
       SETUP_PROJECT: src/Aetherion.Setup/Aetherion.Setup.csproj
 
@@ -32,7 +32,7 @@ jobs:
       - name: Validate release version
         shell: bash
         run: |
-          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Version must be a semantic version tag such as v0.1.1." >&2
             exit 1
           fi
@@ -78,9 +78,9 @@ jobs:
             exit 1
           fi
 
-          source_archive="Aetherion-${VERSION}-windows-x64.zip"
-          gh release view "$VERSION" --repo "$SOURCE_REPOSITORY" >/dev/null
-          gh release download "$VERSION" \
+          source_archive="Aetherion-${RELEASE_TAG}-windows-x64.zip"
+          gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" >/dev/null
+          gh release download "$RELEASE_TAG" \
             --repo "$SOURCE_REPOSITORY" \
             --pattern "$source_archive" \
             --dir "$RUNNER_TEMP/source"
@@ -127,13 +127,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AETHERION_REPO_TOKEN }}
         run: |
-          gh release view "$VERSION" \
+          gh release view "$RELEASE_TAG" \
             --repo "$SOURCE_REPOSITORY" \
             --json body \
             --jq .body > "$RUNNER_TEMP/source-release-notes.md"
 
           {
-            printf 'Playtest package for %s.\n\n' "$VERSION"
+            printf 'Playtest package for %s.\n\n' "$RELEASE_TAG"
             printf 'The encrypted ZIP uses WinZip AES-256 encryption. Enter the shared playtest key in Aetherion Setup.\n\n'
             printf '### SHA-256\n\n```text\n'
             cat "$RUNNER_TEMP/release-assets/SHA256SUMS"
@@ -147,25 +147,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          release_endpoint="repos/$GITHUB_REPOSITORY/releases/tags/$VERSION"
+          release_endpoint="repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG"
           if release="$(gh api "$release_endpoint" 2>/dev/null)"; then
             if [[ "$(jq -r .draft <<< "$release")" != "true" ]]; then
-              echo "A published release already exists for $VERSION." >&2
+              echo "A published release already exists for $RELEASE_TAG." >&2
               exit 1
             fi
             release_id="$(jq -r .id <<< "$release")"
             gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" \
               --method PATCH \
-              --field name="Aetherion Playtest $VERSION" \
+              --field name="Aetherion Playtest $RELEASE_TAG" \
               --field body="$(cat "$RUNNER_TEMP/release-notes.md")" \
               --field draft=true \
               --field prerelease=false >/dev/null
           else
             release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases" \
               --method POST \
-              --field tag_name="$VERSION" \
+              --field tag_name="$RELEASE_TAG" \
               --field target_commitish="$GITHUB_SHA" \
-              --field name="Aetherion Playtest $VERSION" \
+              --field name="Aetherion Playtest $RELEASE_TAG" \
               --field body="$(cat "$RUNNER_TEMP/release-notes.md")" \
               --field draft=true \
               --field prerelease=false \
@@ -179,7 +179,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.draft.outputs.release_id }}
         run: |
-          gh release upload "$VERSION" \
+          gh release upload "$RELEASE_TAG" \
             "$RUNNER_TEMP/release-assets/Aetherion.Setup.exe" \
             "$RUNNER_TEMP/release-assets/Aetherion-win-x64.zip" \
             --clobber
